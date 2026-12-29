@@ -1,0 +1,19 @@
+# Render Blueprint: веб-сервис. Таблица лидеров хранится в отдельном GitHub-репозитории
+# (токен и имя репозитория задаются в панели Render, см. README).
+services:
+  - type: web
+    name: tank-battle
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /healthz
+    envVars:
+      - key: GITHUB_TOKEN        # fine-grained токен с правом Contents: Read and write на репозиторий таблицы
+        sync: false
+      - key: GITHUB_REPO         # например: myname/tank-leaderboard
+        sync: false
+      - key: GITHUB_BRANCH
+        value: main
+      - key: GITHUB_FILE
+        value: leaderboard.json

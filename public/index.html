@@ -1,0 +1,1624 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Tanks 2.3</title>
+    <style>
+        body { margin: 0; overflow: hidden; background: #1a1a1a; font-family: 'Courier New', monospace; touch-action: none; color: #fff; }
+        
+        /* Экран загрузки */
+        #loading-screen { position: fixed; inset: 0; width: 100%; height: 100%; background: #000; z-index: 100; display: flex; align-items: center; justify-content: center; color: #39ff14; font-size: clamp(42px, 12vw, 76px); letter-spacing: .08em; text-shadow: 0 0 12px rgba(57,255,20,.75), 0 0 34px rgba(57,255,20,.35); transition: opacity .8s ease; font-weight: 900; }
+
+        /* Главное меню */
+        #main-menu { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(26, 26, 26, 0.9); z-index: 50; display: none; flex-direction: column; align-items: center; justify-content: center; }
+        
+        .top-bar { position: absolute; top: 20px; right: 20px; font-size: 24px; color: #ff0; font-weight: bold; display: flex; align-items: center; gap: 8px; }
+        .top-bar img { width: 28px; height: 28px; object-fit: contain; }
+        
+        .top-bar-stats { position: absolute; top: 20px; left: 20px; font-size: 18px; color: #0f0; font-weight: bold; }
+        
+        .menu-title { color: #0f0; font-size: 40px; font-weight: bold; margin-bottom: 50px; text-align: center; }
+        #btn-play { background: #0f0; color: #000; border: none; padding: 15px 50px; font-size: 30px; font-weight: bold; cursor: pointer; border-radius: 8px; margin-bottom: 40px; font-family: 'Courier New', monospace; box-shadow: 0 0 15px #0f0; }
+        
+        .menu-icons { display: flex; gap: 16px; flex-wrap: wrap; justify-content: center; }
+        .menu-icon-btn { background: none; border: none; cursor: pointer; padding: 0; transition: transform 0.2s; }
+        .menu-icon-btn:active { transform: scale(0.9); }
+        .menu-icon-btn img { width: 55px; height: 55px; object-fit: contain; }
+
+        .leaderboard-note { width:100%; color:#aaa; font-size:12px; text-align:center; margin:-8px 0 14px; }
+        .nickname-row { display:flex; width:100%; gap:8px; align-items:center; margin-bottom:14px; }
+        .nickname-row input { flex:1; min-width:0; padding:10px; background:#111; border:2px solid #555; color:#fff; font-size:16px; font-family:'Courier New',monospace; box-sizing:border-box; }
+        .nickname-row input:focus { border-color:#0f0; outline:none; }
+        .nickname-save { padding:10px 12px; background:#0f0; color:#000; border:0; border-radius:5px; font:bold 13px 'Courier New',monospace; }
+        #leaderboard-list { width:100%; overflow-y:auto; flex:1; display:flex; flex-direction:column; gap:8px; }
+        .leaderboard-empty { color:#aaa; text-align:center; padding:20px 8px; border:1px dashed #555; border-radius:8px; }
+        .leaderboard-entry { display:grid; grid-template-columns:40px 1fr auto; gap:10px; align-items:center; background:#333; border:1px solid #555; border-radius:8px; padding:12px; color:#fff; }
+        .leaderboard-rank { color:#ff0; font-weight:bold; }
+        .leaderboard-kills { color:#0f0; font-weight:bold; }
+
+        /* Модальные окна */
+        .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); z-index: 200; display: none; flex-direction: column; align-items: center; justify-content: center; }
+        .modal-content { background: #222; border: 2px solid #0f0; border-radius: 10px; padding: 20px; width: 85%; max-width: 420px; max-height: 80vh; display: flex; flex-direction: column; align-items: center; box-sizing: border-box; }
+        .modal-title { color: #0f0; font-size: 24px; font-weight: bold; margin-bottom: 20px; text-align: center; }
+        
+        .close-btn { background: #555; color: #fff; border: none; padding: 10px 20px; font-size: 18px; margin-top: 15px; font-family: 'Courier New', monospace; cursor: pointer; width: 100%; font-weight: bold; }
+        .lang-btn { background: #333; color: #fff; border: 2px solid #555; padding: 15px; font-size: 20px; margin-bottom: 10px; cursor: pointer; width: 100%; font-family: 'Courier New', monospace; font-weight: bold; }
+        .lang-btn.active { border-color: #0f0; color: #0f0; }
+
+        /* Элементы магазина */
+        #shop-list { width: 100%; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; flex: 1; padding-right: 5px; }
+        .shop-item { background: #333; border: 1px solid #555; border-radius: 8px; padding: 10px; display: flex; align-items: center; gap: 12px; justify-content: space-between; }
+        .shop-item img { width: 45px; height: 45px; object-fit: contain; flex-shrink: 0; }
+        .shop-info { display: flex; flex-direction: column; gap: 3px; flex: 1; }
+        .shop-name { color: #fff; font-size: 15px; font-weight: bold; }
+        .shop-desc { color: #aaa; font-size: 11px; line-height: 1.2; }
+        .shop-btn { padding: 8px 12px; font-family: 'Courier New', monospace; font-weight: bold; font-size: 12px; border: none; border-radius: 5px; cursor: pointer; white-space: nowrap; }
+        .shop-btn.buy { background: #ff0; color: #000; box-shadow: 0 0 8px #ff0; }
+        .shop-btn.equip { background: #0f0; color: #000; box-shadow: 0 0 8px #0f0; }
+        .shop-btn.equipped { background: #0aa; color: #fff; }
+        .shop-btn.disabled { background: #555; color: #888; pointer-events: none; }
+
+        /* Настройки и промокод */
+        .settings-group { width: 100%; display: flex; flex-direction: column; gap: 15px; align-items: center; }
+        .promo-input { width: 100%; padding: 12px; background: #111; border: 2px solid #555; color: #fff; font-size: 18px; font-family: 'Courier New', monospace; box-sizing: border-box; text-align: center; }
+        .promo-input:focus { border-color: #0f0; outline: none; }
+        #promo-status { font-size: 14px; color: #ff0; min-height: 20px; text-align: center; }
+
+        .settings-restart-btn { background: none; border: none; cursor: pointer; display: flex; align-items: center; gap: 10px; padding: 10px; font-family: 'Courier New', monospace; font-size: 18px; color: #f55; font-weight: bold; }
+        .settings-restart-btn img { width: 40px; height: 40px; object-fit: contain; }
+
+        /* Дорога славы */
+        #trophy-road { width: 100%; overflow-y: auto; display: flex; flex-direction: column; gap: 15px; flex: 1; padding-right: 5px; }
+        .trophy-item { background: #333; border: 1px solid #555; border-radius: 8px; padding: 15px; display: flex; justify-content: space-between; align-items: center; }
+        .trophy-info { display: flex; flex-direction: column; gap: 5px; }
+        .trophy-req { color: #fff; font-size: 18px; font-weight: bold; }
+        .trophy-reward-container { display: flex; align-items: center; gap: 5px; color: #ff0; font-size: 16px; font-weight: bold; }
+        .trophy-reward-container img { width: 22px; height: 22px; object-fit: contain; }
+        
+        .trophy-btn { padding: 10px 15px; font-family: 'Courier New', monospace; font-weight: bold; font-size: 14px; border: none; border-radius: 5px; cursor: pointer; }
+        .trophy-btn.locked { background: #555; color: #999; pointer-events: none; }
+        .trophy-btn.claim { background: #0f0; color: #000; box-shadow: 0 0 10px #0f0; }
+        .trophy-btn.claimed { background: #ff0; color: #000; pointer-events: none; }
+
+        /* Интерфейс игры */
+        #ui { position: absolute; top: 10px; left: 10px; color: #0f0; font-size: 18px; pointer-events: none; z-index: 10; display: none; }
+        .hp-container { display: flex; align-items: center; gap: 10px; margin-top: 5px; }
+        .hp-bar { width: 150px; height: 15px; background: #500; border: 2px solid #fff; }
+        #hp-fill { width: 100%; height: 100%; background: #0f0; transition: 0.2s; }
+        #ui-shield-img { width: 26px; height: 26px; object-fit: contain; display: none; }
+        
+        #controls { position: absolute; bottom: 30px; width: 100%; height: 150px; justify-content: space-between; padding: 0 30px; box-sizing: border-box; z-index: 10; display: none; }
+        #joystick-zone { width: 120px; height: 120px; background: rgba(255,255,255,0.1); border-radius: 50%; position: relative; border: 2px solid rgba(255,255,255,0.3); }
+        #joystick-stick { width: 50px; height: 50px; background: #fff; border-radius: 50%; position: absolute; top: 35px; left: 35px; }
+        
+        #action-buttons { display: flex; gap: 15px; align-items: center; }
+        #fire-btn { width: 100px; height: 100px; background: rgba(255,0,0,0.4); border: 4px solid #f00; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #fff; font-weight: bold; -webkit-tap-highlight-color: transparent; font-size: 20px; }
+        #special-fire-btn { width: 75px; height: 75px; background: rgba(0,0,255,0.4); border: 3px solid #00f; border-radius: 50%; display: none; align-items: center; justify-content: center; color: #fff; font-weight: bold; -webkit-tap-highlight-color: transparent; font-size: 14px; text-align: center; flex-direction: column; }
+    </style>
+</head>
+<body>
+    <div id="loading-screen" aria-label="Tanks 2.3">
+        <div>Tanks 2.3</div>
+    </div>
+
+    <!-- МЕНЮ -->
+    <div id="main-menu">
+        <div class="top-bar-stats">
+            <span id="txt-total-kills">ВСЕГО КИЛЛОВ:</span> <span id="val-total-kills">0</span>
+        </div>
+        <div class="top-bar">
+            <img src="coin.png" alt="Coin"> <span id="val-coins">0</span>
+        </div>
+        
+        <div class="menu-title">Tanks</div>
+        <button id="btn-play">ИГРАТЬ</button>
+        
+        <div class="menu-icons">
+            <button class="menu-icon-btn" onclick="openModal('rewards-modal')">
+                <img src="star.png" alt="Rewards">
+            </button>
+            <button class="menu-icon-btn" onclick="openModal('shop-modal')">
+                <img src="shop.png" alt="Shop">
+            </button>
+            <button class="menu-icon-btn" onclick="openLeaderboard()" title="Leaders">
+                <img src="leaders.png" alt="Leaders">
+            </button>
+            <button class="menu-icon-btn" onclick="openModal('lang-modal')">
+                <img src="langue.png" alt="Language">
+            </button>
+            <button class="menu-icon-btn" onclick="openModal('settings-modal')">
+                <img src="setting.png" alt="Settings">
+            </button>
+        </div>
+    </div>
+
+    <!-- МОДАЛЬНОЕ ОКНО ЯЗЫКА -->
+    <div id="lang-modal" class="modal-overlay">
+        <div class="modal-content">
+            <div id="txt-lang-title" class="modal-title">ВЫБЕРИТЕ ЯЗЫК</div>
+            <button id="btn-ru" class="lang-btn active">РУССКИЙ (RU)</button>
+            <button id="btn-en" class="lang-btn">ENGLISH (EN)</button>
+            <button class="close-btn" onclick="closeModal('lang-modal')" id="btn-close-lang">ЗАКРЫТЬ</button>
+        </div>
+    </div>
+
+    <!-- МОДАЛЬНОЕ ОКНО НАГРАД -->
+    <div id="rewards-modal" class="modal-overlay">
+        <div class="modal-content">
+            <div id="txt-rewards-title" class="modal-title">ДОРОГА СЛАВЫ</div>
+            <div id="trophy-road"></div>
+            <button class="close-btn" onclick="closeModal('rewards-modal')" id="btn-close-rewards">ЗАКРЫТЬ</button>
+        </div>
+    </div>
+
+    <!-- МОДАЛЬНОЕ ОКНО МАГАЗИНА -->
+    <div id="shop-modal" class="modal-overlay">
+        <div class="modal-content">
+            <div id="txt-shop-title" class="modal-title">МАГАЗИН</div>
+            <div id="shop-list"></div>
+            <button class="close-btn" onclick="closeModal('shop-modal')" id="btn-close-shop">ЗАКРЫТЬ</button>
+        </div>
+    </div>
+
+    <!-- Таблица лидеров -->
+    <div id="leaders-modal" class="modal-overlay">
+        <div class="modal-content">
+            <div id="leaders-title" class="modal-title">ЛИДЕРЫ</div>
+            <div id="leaders-note" class="leaderboard-note">Локальная таблица на этом устройстве</div>
+            <div class="nickname-row">
+                <input id="nickname-input" type="text" maxlength="10" autocomplete="off" spellcheck="false" aria-label="Никнейм">
+                <button id="nickname-save" class="nickname-save" onclick="saveNickname()">СОХРАНИТЬ</button>
+            </div>
+            <div id="leaderboard-list"></div>
+            <button class="close-btn" onclick="closeModal('leaders-modal')" id="btn-close-leaders">ЗАКРЫТЬ</button>
+        </div>
+    </div>
+
+    <!-- МОДАЛЬНОЕ ОКНО НАСТРОЕК -->
+    <div id="settings-modal" class="modal-overlay">
+        <div class="modal-content">
+            <div id="txt-settings-title" class="modal-title">НАСТРОЙКИ</div>
+            <div class="settings-group">
+                <input type="text" id="promo-input" class="promo-input" placeholder="ПРОМОКОД / CODE">
+                <div id="promo-status"></div>
+                <button class="settings-restart-btn" onclick="confirmRestart()">
+                    <img src="restart.png" alt="Restart"> <span id="txt-restart-btn">СБРОСИТЬ ПРОГРЕСС</span>
+                </button>
+            </div>
+            <button class="close-btn" onclick="closeModal('settings-modal')" id="btn-close-settings">ЗАКРЫТЬ</button>
+        </div>
+    </div>
+
+    <!-- ИНТЕРФЕЙС ИГРЫ -->
+    <div id="ui">
+        <span id="ui-kills">УНИЧТОЖЕНО:</span> <span id="score">0</span>
+        <div class="hp-container">
+            <div class="hp-bar"><div id="hp-fill"></div></div>
+            <img id="ui-shield-img" src="shield.png" alt="Shield">
+        </div>
+    </div>
+
+    <div id="controls">
+        <div id="joystick-zone"><div id="joystick-stick"></div></div>
+        <div id="action-buttons">
+            <div id="special-fire-btn">3-GUN<br><span id="spec-ammo">10</span></div>
+            <div id="fire-btn">ОГОНЬ</div>
+        </div>
+    </div>
+
+    <canvas id="game"></canvas>
+
+<script>
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+canvas.width = window.innerWidth; canvas.height = window.innerHeight;
+
+window.addEventListener('resize', () => {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+});
+
+const MAP_W = 1500;
+const MAP_H = 1500;
+const CELL_SIZE = 60;
+
+// --- ТЕКСТУРЫ ---
+const imgPlayer = new Image(); imgPlayer.src = 'player.png';
+const imgEnemy = new Image(); imgEnemy.src = 'enemy.png';
+const imgRock = new Image(); imgRock.src = 'rock.png';
+const imgDirt = new Image(); imgDirt.src = 'dirt.png';
+const imgHeal = new Image(); imgHeal.src = 'heal.png'; 
+const imgBarrel = new Image(); imgBarrel.src = 'barrel.png'; 
+const imgCoin = new Image(); imgCoin.src = 'coin.png';
+const imgBoom = new Image(); imgBoom.src = 'boom.png';
+const imgShield = new Image(); imgShield.src = 'shield.png';
+const imgLightningProjectile = new Image(); imgLightningProjectile.src = 'lightning_projectile.png';
+
+// --- ДАННЫЕ И СОХРАНЕНИЯ ---
+let totalKills = parseInt(localStorage.getItem('tank_totalKills')) || 0;
+let coins = parseInt(localStorage.getItem('tank_coins')) || 0;
+let claims = JSON.parse(localStorage.getItem('tank_claims')) || {};
+let shopItems = JSON.parse(localStorage.getItem('tank_shop')) || { damage: false, boom: false, shield: false, rebound: false, '3gun': false, lightning: false };
+if (shopItems.rebound === undefined) shopItems.rebound = false;
+if (shopItems['3gun'] === undefined) shopItems['3gun'] = false;
+if (shopItems.lightning === undefined) shopItems.lightning = false;
+
+let equippedBullet = localStorage.getItem('tank_equippedBullet') || 'none';
+let equippedShield = JSON.parse(localStorage.getItem('tank_equippedShield') || 'false');
+let equipped3Gun = JSON.parse(localStorage.getItem('tank_equipped3Gun') || 'false');
+let hasShield = false;
+let godMode = false;
+
+const milestones = Array.from({ length: 20 }, (_, index) => (index + 1) * 10);
+milestones.forEach(m => { if (claims[m] === undefined) claims[m] = false; });
+let isGameRunning = false;
+let isGameOverPending = false;
+
+// Профиль игрока и онлайн-таблица лидеров (в таблице — общее количество киллов за всё время).
+// Если сервер недоступен (например, файл открыт офлайн), показывается локальная таблица.
+function makePlayerNumber() { return 'player' + Math.floor(100 + Math.random() * 900); }
+function makePlayerId() {
+    const a = new Uint32Array(4); crypto.getRandomValues(a);
+    return 'p' + Array.from(a, n => n.toString(36)).join('');
+}
+let playerId = localStorage.getItem('tank_playerId') || makePlayerId();
+let playerNickname = (localStorage.getItem('tank_playerNickname') || makePlayerNumber()).slice(0, 10);
+let localLeaderboard = JSON.parse(localStorage.getItem('tank_localLeaderboard') || '[]');
+let onlineBoard = null;      // последний ответ сервера или null
+let boardLoading = false;
+localStorage.setItem('tank_playerId', playerId);
+localStorage.setItem('tank_playerNickname', playerNickname);
+function storeLeaderboard() { localStorage.setItem('tank_localLeaderboard', JSON.stringify(localLeaderboard)); }
+function myBest() { return totalKills; }   // в таблицу уходит общее число киллов за всё время
+
+let nickNotice = '';
+async function sendScore(kills, retry = 0) {
+    try {
+        const r = await fetch('/api/score', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ id: playerId, name: playerNickname, kills })
+        });
+        if (r.status === 409 && retry < 5) {
+            // ник занят другим игроком: выдаём новый свободный номер
+            const ru = currentLang === 'ru';
+            nickNotice = ru ? 'Ник «' + playerNickname + '» занят, вам выдан новый' : 'Nickname "' + playerNickname + '" is taken, you got a new one';
+            playerNickname = makePlayerNumber();
+            localStorage.setItem('tank_playerNickname', playerNickname);
+            const mine = localLeaderboard.find(e => e.id === playerId); if (mine) mine.name = playerNickname;
+            storeLeaderboard();
+            return sendScore(kills, retry + 1);
+        }
+        return r.ok;
+    } catch (e) { return false; }
+}
+async function loadOnlineBoard() {
+    boardLoading = true; drawLeaderboard();
+    try {
+        const r = await fetch('/api/leaderboard?id=' + encodeURIComponent(playerId), { cache: 'no-store' });
+        if (!r.ok) throw new Error('bad status');
+        onlineBoard = (await r.json()).players;
+    } catch (e) { onlineBoard = null; }
+    boardLoading = false; drawLeaderboard();
+}
+function openLeaderboard() {
+    document.getElementById('nickname-input').value = playerNickname;
+    openModal('leaders-modal');
+    // регистрируем ник на сервере (резервирует его) и досылаем локальный рекорд, затем грузим таблицу
+    sendScore(myBest()).then(() => {
+        document.getElementById('nickname-input').value = playerNickname;
+        loadOnlineBoard();
+    });
+}
+async function saveNickname() {
+    const value = document.getElementById('nickname-input').value.trim().slice(0, 10);
+    if (!value || value === playerNickname) return;
+    const ru = currentLang === 'ru';
+    const prev = playerNickname;
+    playerNickname = value;
+    let r;
+    try {
+        r = await fetch('/api/score', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ id: playerId, name: playerNickname, kills: myBest() })
+        });
+    } catch (e) { r = null; }
+    if (r && r.status === 409) {
+        playerNickname = prev;
+        nickNotice = ru ? 'Ник «' + value + '» уже занят' : 'Nickname "' + value + '" is already taken';
+        document.getElementById('nickname-input').value = prev;
+        drawLeaderboard();
+        return;
+    }
+    nickNotice = '';
+    localStorage.setItem('tank_playerNickname', playerNickname);
+    const mine = localLeaderboard.find(entry => entry.id === playerId);
+    if (mine) mine.name = playerNickname;
+    storeLeaderboard();
+    loadOnlineBoard();
+}
+function drawLeaderboard() {
+    const list = document.getElementById('leaderboard-list');
+    const note = document.getElementById('leaders-note');
+    const ru = currentLang === 'ru';
+    list.replaceChildren();
+    if (boardLoading && !onlineBoard) {
+        const l = document.createElement('div'); l.className = 'leaderboard-empty';
+        l.textContent = ru ? 'Загрузка...' : 'Loading...'; list.appendChild(l); return;
+    }
+    let rows;
+    if (onlineBoard) {
+        rows = onlineBoard; note.textContent = i18n[currentLang].leadersNote;
+    } else {
+        rows = [...localLeaderboard].sort((a, b) => b.kills - a.kills || a.name.localeCompare(b.name));
+        note.textContent = ru ? 'Нет связи с сервером: показана локальная таблица' : 'Server unreachable: showing local leaderboard';
+    }
+    if (nickNotice) {
+        const n = document.createElement('div'); n.className = 'leaderboard-empty';
+        n.style.cssText = 'color:#f55;border-color:#f55;margin-bottom:8px'; n.textContent = nickNotice; list.appendChild(n);
+    }
+    if (!rows.length) {
+        const empty = document.createElement('div'); empty.className = 'leaderboard-empty';
+        empty.textContent = ru ? 'Пока игроков нет. Сыграйте, чтобы попасть в таблицу!' : 'No players yet. Play a game to join the leaderboard!';
+        list.appendChild(empty); return;
+    }
+    rows.forEach((entry, index) => {
+        const row = document.createElement('div'); row.className = 'leaderboard-entry';
+        if (entry.me || entry.id === playerId) row.style.borderColor = '#0f0';
+        const rank = document.createElement('span'); rank.className = 'leaderboard-rank'; rank.textContent = '#' + (index + 1);
+        const name = document.createElement('span'); name.textContent = entry.name;
+        const kills = document.createElement('span'); kills.className = 'leaderboard-kills';
+        kills.textContent = entry.kills + (ru ? ' кил.' : ' kills');
+        row.append(rank, name, kills); list.appendChild(row);
+    });
+}
+function recordLeaderboardScore() {
+    if (totalKills <= 0) return;
+    let mine = localLeaderboard.find(entry => entry.id === playerId);
+    if (!mine) { mine = { id: playerId, name: playerNickname, kills: 0 }; localLeaderboard.push(mine); }
+    mine.name = playerNickname;
+    mine.kills = Math.max(mine.kills, totalKills);
+    storeLeaderboard();
+    sendScore(mine.kills);   // отправка общего числа киллов на сервер (тихо игнорируется офлайн)
+}
+
+async function removeFromServer(id) {
+    try {
+        const r = await fetch('/api/reset', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id })
+        });
+        return r.ok;
+    } catch (e) { return false; }
+}
+function queuePendingDelete(id) {
+    const q = JSON.parse(localStorage.getItem('tank_pendingDelete') || '[]'); q.push(id);
+    localStorage.setItem('tank_pendingDelete', JSON.stringify(q));
+}
+async function flushPendingDeletes() {
+    const q = JSON.parse(localStorage.getItem('tank_pendingDelete') || '[]');
+    const left = [];
+    for (const id of q) if (!(await removeFromServer(id))) left.push(id);
+    if (left.length) localStorage.setItem('tank_pendingDelete', JSON.stringify(left));
+    else localStorage.removeItem('tank_pendingDelete');
+}
+flushPendingDeletes();
+
+function saveProgress() {
+    localStorage.setItem('tank_totalKills', totalKills);
+    localStorage.setItem('tank_coins', coins);
+    localStorage.setItem('tank_claims', JSON.stringify(claims));
+    localStorage.setItem('tank_shop', JSON.stringify(shopItems));
+    localStorage.setItem('tank_equippedBullet', equippedBullet);
+    localStorage.setItem('tank_equippedShield', equippedShield);
+    localStorage.setItem('tank_equipped3Gun', equipped3Gun);
+}
+
+function fullReset() {
+    // удаляем игрока с сервера (ник освобождается); если нет связи, повторим при следующем запуске
+    const oldId = playerId;
+    removeFromServer(oldId).then(ok => { if (!ok) queuePendingDelete(oldId); });
+    localStorage.clear();
+    playerId = makePlayerId(); playerNickname = makePlayerNumber();
+    localLeaderboard = []; onlineBoard = null; nickNotice = '';
+    localStorage.setItem('tank_playerId', playerId);
+    localStorage.setItem('tank_playerNickname', playerNickname);
+    totalKills = 0; coins = 0;
+    claims = Object.fromEntries(milestones.map(m => [m, false]));
+    shopItems = { damage: false, boom: false, shield: false, rebound: false, '3gun': false, lightning: false };
+    equippedBullet = 'none';
+    equippedShield = false;
+    equipped3Gun = false;
+    hasShield = false; godMode = false;
+    updateTrophyRoad(); updateShopUI(); closeModal('settings-modal');
+}
+
+function confirmRestart() {
+    let msg = currentLang === 'ru' ? 'Вы уверены, что хотите сбросить весь прогресс?' : 'Are you sure you want to reset all progress?';
+    if(confirm(msg)) fullReset();
+}
+
+// --- МУЛЬТИЯЗЫЧНОСТЬ ---
+let currentLang = 'ru';
+const i18n = {
+    ru: { 
+        play: 'ИГРАТЬ', fire: 'ОГОНЬ', kills: 'УНИЧТОЖЕНО: ', totalKills: 'ВСЕГО КИЛЛОВ:',
+        langTitle: 'ВЫБЕРИТЕ ЯЗЫК', close: 'ЗАКРЫТЬ', rewardsTitle: 'ДОРОГА СЛАВЫ',
+        settingsTitle: 'НАСТРОЙКИ', restartBtn: 'СБРОСИТЬ ПРОГРЕСС', promoPlaceholder: 'ПРОМОКОД',
+        locked: 'ЗАКРЫТО', claim: 'ЗАБРАТЬ', claimed: 'ПОЛУЧЕНО', killsReq: ' КИЛЛОВ',
+        godOn: 'РЕЖИМ БОГА АКТИВИРОВАН!', shopTitle: 'МАГАЗИН',
+        damageTitle: 'Мощный выстрел', damageDesc: 'Уничтожает врага с 1 выстрела. (Заменяет основное)',
+        boomTitle: 'Выстрел взрыва', boomDesc: 'Взрывается по области вокруг себя. (Заменяет основное)',
+        reboundTitle: 'Отскок', reboundDesc: 'Отскакивает от стен. Слабый урон. (Заменяет основное)',
+        lightningTitle: 'Молниеносный снаряд', lightningDesc: 'Цепляет цель и до двух ближайших врагов молнией. (Заменяет основное)',
+        threeGunTitle: 'Тройная пушка', threeGunDesc: 'Доп. кнопка стреляет 2 снарядами по бокам. Совместимо.',
+        shieldTitle: 'Щит', shieldDesc: 'Защищает от 1 выстрела. Совместимо с любым оружием.',
+        equipBtn: 'НАДЕТЬ', equippedBtn: 'НАДЕТО', leadersTitle: 'ЛИДЕРЫ', leadersNote: 'Мировая таблица лидеров (всего киллов за всё время)', saveNick: 'СОХРАНИТЬ'
+    },
+    en: { 
+        play: 'PLAY', fire: 'FIRE', kills: 'KILLS: ', totalKills: 'TOTAL KILLS:',
+        langTitle: 'SELECT LANGUAGE', close: 'CLOSE', rewardsTitle: 'TROPHY ROAD',
+        settingsTitle: 'SETTINGS', restartBtn: 'RESET PROGRESS', promoPlaceholder: 'CODE',
+        locked: 'LOCKED', claim: 'CLAIM', claimed: 'CLAIMED', killsReq: ' KILLS',
+        godOn: 'GOD MODE ACTIVATED!', shopTitle: 'SHOP',
+        damageTitle: 'Powerful Shot', damageDesc: 'Destroys enemy with 1 single shot. (Replaces main)',
+        boomTitle: 'Explosive Shot', boomDesc: 'Explodes area around itself. (Replaces main)',
+        reboundTitle: 'Rebound Shot', reboundDesc: 'Bounces off walls. Low damage. (Replaces main)',
+        lightningTitle: 'Lightning Shot', lightningDesc: 'Hits a target and chains to up to two nearby enemies. (Replaces main)',
+        threeGunTitle: 'Triple Gun (3gun)', threeGunDesc: 'Extra button fires 2 side bullets. Compatible.',
+        shieldTitle: 'Shield', shieldDesc: 'Protects from 1 shot. Compatible with any weapon.',
+        equipBtn: 'EQUIP', equippedBtn: 'EQUIPPED', leadersTitle: 'LEADERS', leadersNote: 'Global leaderboard (total kills of all time)', saveNick: 'SAVE'
+    }
+};
+
+document.getElementById('btn-ru').onclick = () => setLang('ru');
+document.getElementById('btn-en').onclick = () => setLang('en');
+
+function setLang(lang) {
+    currentLang = lang;
+    document.getElementById('btn-ru').className = 'lang-btn' + (lang === 'ru' ? ' active' : '');
+    document.getElementById('btn-en').className = 'lang-btn' + (lang === 'en' ? ' active' : '');
+    
+    document.getElementById('btn-play').innerText = i18n[lang].play;
+    document.getElementById('fire-btn').innerText = i18n[lang].fire;
+    document.getElementById('ui-kills').innerText = i18n[lang].kills;
+    document.getElementById('txt-total-kills').innerText = i18n[lang].totalKills;
+    document.getElementById('txt-lang-title').innerText = i18n[lang].langTitle;
+    document.getElementById('txt-rewards-title').innerText = i18n[lang].rewardsTitle;
+    document.getElementById('txt-shop-title').innerText = i18n[lang].shopTitle;
+    document.getElementById('txt-settings-title').innerText = i18n[lang].settingsTitle;
+    document.getElementById('leaders-title').innerText = i18n[lang].leadersTitle;
+    document.getElementById('leaders-note').innerText = i18n[lang].leadersNote;
+    document.getElementById('nickname-save').innerText = i18n[lang].saveNick;
+    document.getElementById('btn-close-leaders').innerText = i18n[lang].close;
+    document.getElementById('txt-restart-btn').innerText = i18n[lang].restartBtn;
+    document.getElementById('btn-close-lang').innerText = i18n[lang].close;
+    document.getElementById('btn-close-rewards').innerText = i18n[lang].close;
+    document.getElementById('btn-close-shop').innerText = i18n[lang].close;
+    document.getElementById('btn-close-settings').innerText = i18n[lang].close;
+    document.getElementById('promo-input').placeholder = i18n[lang].promoPlaceholder;
+    
+    updateTrophyRoad(); updateShopUI();
+    if (document.getElementById('leaders-modal').style.display === 'flex') drawLeaderboard();
+}
+
+function openModal(id) { document.getElementById(id).style.display = 'flex'; }
+function closeModal(id) { document.getElementById(id).style.display = 'none'; }
+
+// --- МАГАЗИН ---
+function updateShopUI() {
+    const list = document.getElementById('shop-list');
+    list.innerHTML = '';
+
+    const items = [
+        { id: 'damage', img: 'damageupd.png', name: i18n[currentLang].damageTitle, desc: i18n[currentLang].damageDesc, arch: 2, price: 10 },
+        { id: 'boom', img: 'boomupd.png', name: i18n[currentLang].boomTitle, desc: i18n[currentLang].boomDesc, arch: 2, price: 15 },
+        { id: 'rebound', img: 'reboundupd.png', name: i18n[currentLang].reboundTitle, desc: i18n[currentLang].reboundDesc, arch: 2, price: 10 },
+        { id: 'lightning', img: 'lightningupd.png', name: i18n[currentLang].lightningTitle, desc: i18n[currentLang].lightningDesc, arch: 2, price: 15 },
+        { id: '3gun', img: '3gunupd.png', name: i18n[currentLang].threeGunTitle, desc: i18n[currentLang].threeGunDesc, arch: 1, price: 15 },
+        { id: 'shield', img: 'shieldupd.png', name: i18n[currentLang].shieldTitle, desc: i18n[currentLang].shieldDesc, arch: 1, price: 5 }
+    ];
+
+    items.forEach(item => {
+        const div = document.createElement('div');
+        div.className = 'shop-item';
+        
+        let btnHtml = '';
+        if (!shopItems[item.id]) {
+            let disabled = coins < item.price ? 'disabled' : 'buy';
+            let buyText = currentLang === 'ru' ? `КУПИТЬ (${item.price})` : `BUY (${item.price})`;
+            btnHtml = `<button class="shop-btn ${disabled}" onclick="buyShopItem('${item.id}', ${item.price})">${buyText}</button>`;
+        } else {
+            let isEquipped = false;
+            if (item.arch === 2) isEquipped = (equippedBullet === item.id);
+            else if (item.id === 'shield') isEquipped = equippedShield;
+            else if (item.id === '3gun') isEquipped = equipped3Gun;
+
+            if (isEquipped) {
+                btnHtml = `<button class="shop-btn equipped" onclick="toggleEquip('${item.id}', ${item.arch})">${i18n[currentLang].equippedBtn}</button>`;
+            } else {
+                btnHtml = `<button class="shop-btn equip" onclick="toggleEquip('${item.id}', ${item.arch})">${i18n[currentLang].equipBtn}</button>`;
+            }
+        }
+
+        div.innerHTML = `
+            <img src="${item.img}" alt="${item.name}">
+            <div class="shop-info">
+                <div class="shop-name">${item.name}</div>
+                <div class="shop-desc">${item.desc}</div>
+            </div>
+            ${btnHtml}
+        `;
+        list.appendChild(div);
+    });
+
+    document.getElementById('val-coins').innerText = coins;
+}
+
+function buyShopItem(id, price) {
+    if (coins >= price && !shopItems[id]) {
+        coins -= price;
+        shopItems[id] = true;
+        if (['damage', 'boom', 'rebound', 'lightning'].includes(id)) equippedBullet = id;
+        else if (id === 'shield') equippedShield = true;
+        else if (id === '3gun') equipped3Gun = true;
+        saveProgress();
+        updateShopUI();
+    }
+}
+
+function toggleEquip(id, arch) {
+    if (arch === 1) {
+        if (id === 'shield') equippedShield = !equippedShield;
+        if (id === '3gun') equipped3Gun = !equipped3Gun;
+    } else if (arch === 2) {
+        equippedBullet = equippedBullet === id ? 'none' : id;
+    }
+    saveProgress(); updateShopUI();
+}
+
+// --- ДОРОГА СЛАВЫ ---
+function updateTrophyRoad() {
+    const tr = document.getElementById('trophy-road');
+    tr.innerHTML = '';
+    
+    milestones.forEach((m, index) => {
+        const item = document.createElement('div');
+        item.className = 'trophy-item';
+        let btnState = ''; let btnClass = ''; let canClick = false;
+        let rewardCoins = (index + 1) % 10 === 0 ? 10 : 5; // Каждый десятый уровень даёт 10 монет
+
+        if (claims[m]) { btnState = i18n[currentLang].claimed; btnClass = 'claimed'; }
+        else if (totalKills >= m) { btnState = i18n[currentLang].claim; btnClass = 'claim'; canClick = true; }
+        else { btnState = i18n[currentLang].locked; btnClass = 'locked'; }
+
+        item.innerHTML = `
+            <div class="trophy-info">
+                <div class="trophy-req">${m}${i18n[currentLang].killsReq}</div>
+                <div class="trophy-reward-container">
+                    <img src="coin.png" alt="Coin"> <span>+${rewardCoins}</span>
+                </div>
+            </div>
+            <button class="trophy-btn ${btnClass}" ${canClick ? '' : 'disabled'}>${btnState}</button>
+        `;
+
+        if (canClick) item.querySelector('.trophy-btn').onclick = () => claimReward(m, rewardCoins);
+        tr.appendChild(item);
+    });
+    
+    document.getElementById('val-total-kills').innerText = totalKills;
+    document.getElementById('val-coins').innerText = coins;
+}
+
+function claimReward(m, rewardAmount) {
+    claims[m] = true; coins += rewardAmount;
+    saveProgress(); updateTrophyRoad(); updateShopUI();
+}
+
+// --- ПРОМОКОД ---
+const promoInput = document.getElementById('promo-input');
+const promoStatus = document.getElementById('promo-status');
+promoInput.oninput = (e) => {
+    let val = e.target.value.trim().toLowerCase();
+    if (val === 'ylgame') {
+        godMode = true;
+        promoStatus.innerText = i18n[currentLang].godOn;
+        promoInput.value = '';
+    } else if (val === 'money') {
+        coins += 60;
+        saveProgress();
+        updateShopUI();
+        updateTrophyRoad();
+        promoStatus.innerText = currentLang === 'ru' ? '+60 монет получено!' : '+60 coins received!';
+        promoInput.value = '';
+    }
+};
+
+// --- ИГРОВАЯ ЛОГИКА ---
+// Баланс оружия в кадрах при 60 FPS. HP обычного врага — 50.
+const WEAPON_BALANCE = Object.freeze({
+    normal: Object.freeze({ damage: 25, reloadFrames: 240 }),
+    damage: Object.freeze({ damage: 50, reloadFrames: 480 }),
+    boom: Object.freeze({ damage: 50, reloadFrames: 540 }),
+    rebound: Object.freeze({ damage: 10, reloadFrames: 120 }),
+    lightning: Object.freeze({ damage: 20, chainDamage: 10, chainRange: 100, chainTargets: 2, reloadFrames: 384 }),
+    '3gun': Object.freeze({ damage: 8, shotReloadFrames: 105, magazineReloadFrames: 600 })
+});
+
+let score = 0;
+const bullets = []; const particles = []; const enemies = [];
+const walls = []; const heals = []; const barrels = []; const boomVisuals = []; const lightningBeams = [];
+let healTimer = 0;
+
+let joyData = { x: 0, y: 0, active: false };
+const stick = document.getElementById('joystick-stick');
+const zone = document.getElementById('joystick-zone');
+const player = { x: 0, y: 0, a: 0, v: 0, hp: 100, w: 40, h: 30, cooldown: 0, specialAmmo: 10, specialCooldown: 0 };
+
+/* ===================== СЕТКА, СПАВН И ИИ БОТОВ ===================== */
+const GRID_W = Math.ceil(MAP_W / CELL_SIZE);
+const GRID_H = Math.ceil(MAP_H / CELL_SIZE);
+// 0 — пусто, 1 — земля (разрушаемая), 2 — камень (неразрушаемый), 3 — бочка
+const solidGrid = new Uint8Array(GRID_W * GRID_H);
+
+const AI = Object.freeze({
+    speed: 1.1,            // скорость бота вперёд
+    backSpeed: 0.8,        // скорость при отъезде назад
+    turnRate: 0.085,       // поворот корпуса, рад/кадр
+    half: 17,              // половина размера хитбокса бота при движении
+    fireCooldown: 270,     // перезарядка бота в кадрах (60 кадров = 1 сек)
+    bulletSpeed: 5,
+    engageRange: 520,      // с какой дистанции бот вступает в бой при прямой видимости
+    shootRange: 480,       // максимальная дистанция выстрела
+    barrelBlast: 180,      // радиус взрыва бочки (как в explodeBarrel)
+    barrelSafe: 215,       // бот не стреляет по бочке, если ближе этого
+    aimDelay: 45           // за сколько кадров до выстрела бот начинает наводиться
+});
+
+function rebuildGrid() {
+    solidGrid.fill(0);
+    for (const w of walls) {
+        const c = Math.floor(w.x / CELL_SIZE), r = Math.floor(w.y / CELL_SIZE);
+        if (c >= 0 && c < GRID_W && r >= 0 && r < GRID_H) solidGrid[r * GRID_W + c] = w.destructible ? 1 : 2;
+    }
+    for (const b of barrels) {
+        const c = Math.floor((b.x + b.w / 2) / CELL_SIZE), r = Math.floor((b.y + b.h / 2) / CELL_SIZE);
+        if (c >= 0 && c < GRID_W && r >= 0 && r < GRID_H && solidGrid[r * GRID_W + c] === 0) solidGrid[r * GRID_W + c] = 3;
+    }
+}
+function cellKind(c, r) {
+    if (c < 0 || r < 0 || c >= GRID_W || r >= GRID_H) return 2;
+    return solidGrid[r * GRID_W + c];
+}
+function cellCenter(c, r) { return { x: c * CELL_SIZE + CELL_SIZE / 2, y: r * CELL_SIZE + CELL_SIZE / 2 }; }
+
+// Свободен ли квадрат (2*clear+1) x (2*clear+1) клеток вокруг клетки
+function areaFree(c, r, clear) {
+    for (let dc = -clear; dc <= clear; dc++)
+        for (let dr = -clear; dr <= clear; dr++)
+            if (cellKind(c + dc, r + dr) !== 0) return false;
+    return true;
+}
+// Не замурована ли клетка: достижимо ли из неё минимум `need` свободных клеток
+function hasRoom(c, r, need) {
+    const seen = new Set([r * GRID_W + c]);
+    const stack = [[c, r]];
+    let count = 0;
+    while (stack.length) {
+        const [cc, rr] = stack.pop();
+        if (++count >= need) return true;
+        for (const [dc, dr] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+            const nc = cc + dc, nr = rr + dr, key = nr * GRID_W + nc;
+            if (seen.has(key) || cellKind(nc, nr) !== 0) continue;
+            seen.add(key); stack.push([nc, nr]);
+        }
+    }
+    return false;
+}
+
+/* Случайная позиция на ровном свободном месте: центр клетки, вокруг которой нет стен/бочек.
+   opts.clear — сколько клеток вокруг должно быть свободно (по умолчанию 1),
+   opts.room — минимальный размер свободной области (чтобы не спавниться в закрытом кармане),
+   opts.avoid — список {x, y, r}: места, рядом с которыми спавниться нельзя. */
+function getFreePos(margin = 0, opts = {}) {
+    rebuildGrid();
+    const clearStart = opts.clear === undefined ? 1 : opts.clear;
+    const avoid = opts.avoid || [];
+    for (let relax = 0; relax < 3; relax++) {
+        const clear = Math.max(0, clearStart - relax);
+        const k = 1 - relax * 0.4;
+        for (let t = 0; t < 300; t++) {
+            const c = Math.floor(Math.random() * GRID_W), r = Math.floor(Math.random() * GRID_H);
+            if (!areaFree(c, r, clear)) continue;
+            const p = cellCenter(c, r);
+            if (avoid.some(a => Math.hypot(a.x - p.x, a.y - p.y) < a.r * k)) continue;
+            if (opts.room && !hasRoom(c, r, opts.room)) continue;
+            return p;
+        }
+    }
+    // Запасной вариант: любая свободная клетка
+    const free = [];
+    for (let r = 0; r < GRID_H; r++) for (let c = 0; c < GRID_W; c++) if (cellKind(c, r) === 0) free.push([c, r]);
+    const pick = free.length ? free[Math.floor(Math.random() * free.length)] : [0, 0];
+    return cellCenter(pick[0], pick[1]);
+}
+
+function spawnEnemy() {
+    const avoid = [{ x: player.x, y: player.y, r: 450 }];
+    enemies.forEach(e => avoid.push({ x: e.x, y: e.y, r: 120 }));
+    const pos = getFreePos(30, { clear: 1, room: 40, avoid });
+    enemies.push({
+        x: pos.x, y: pos.y, a: Math.random() * Math.PI * 2, v: 0, hp: 50, w: 40, h: 30, cooldown: 300,
+        // состояние ИИ
+        path: null, pi: 0, replan: Math.floor(Math.random() * 20), goalC: -1, goalR: -1,
+        strafe: Math.random() < 0.5 ? 1 : -1, strafeTimer: 60 + Math.floor(Math.random() * 120),
+        pref: 190 + Math.random() * 100,      // любимая дистанция боя у каждого бота своя
+        tgt: null, stuck: 0, stuckTimer: 20, lastX: pos.x, lastY: pos.y, unstick: 0, moved: false
+    });
+}
+
+// Если танк вдруг оказался внутри объекта — переставляем в ближайшую свободную клетку
+function ensureFree(t) {
+    const c = Math.floor(t.x / CELL_SIZE), r = Math.floor(t.y / CELL_SIZE);
+    if (cellKind(c, r) === 0) return;
+    for (let rad = 1; rad < Math.max(GRID_W, GRID_H); rad++) {
+        let best = null, bd = Infinity;
+        for (let dc = -rad; dc <= rad; dc++) for (let dr = -rad; dr <= rad; dr++) {
+            if (Math.max(Math.abs(dc), Math.abs(dr)) !== rad) continue;
+            if (cellKind(c + dc, r + dr) !== 0) continue;
+            const p = cellCenter(c + dc, r + dr), d = Math.hypot(p.x - t.x, p.y - t.y);
+            if (d < bd) { bd = d; best = p; }
+        }
+        if (best) { t.x = best.x; t.y = best.y; return; }
+    }
+}
+
+/* ---------- Вспомогательное для ИИ ---------- */
+function angleDiff(to, from) {
+    let d = (to - from) % (Math.PI * 2);
+    if (d > Math.PI) d -= Math.PI * 2;
+    if (d < -Math.PI) d += Math.PI * 2;
+    return d;
+}
+// Хитбокс танка (квадрат со стороной 2*half) пересекается с препятствием или границей карты?
+function tankBlockedAt(x, y, half) {
+    if (x < 20 || x > MAP_W - 20 || y < 20 || y > MAP_H - 20) return true;
+    const e = 0.001;
+    const c0 = Math.floor((x - half + e) / CELL_SIZE), c1 = Math.floor((x + half - e) / CELL_SIZE);
+    const r0 = Math.floor((y - half + e) / CELL_SIZE), r1 = Math.floor((y + half - e) / CELL_SIZE);
+    for (let c = c0; c <= c1; c++) for (let r = r0; r <= r1; r++) if (cellKind(c, r) !== 0) return true;
+    return false;
+}
+// Прямая линия: первое препятствие на пути пули (или null, если путь чист)
+function rayFirstBlocker(x1, y1, x2, y2) {
+    const dist = Math.hypot(x2 - x1, y2 - y1);
+    const steps = Math.max(1, Math.ceil(dist / 8));
+    for (let i = 1; i <= steps; i++) {
+        const t = i / steps, x = x1 + (x2 - x1) * t, y = y1 + (y2 - y1) * t;
+        const c = Math.floor(x / CELL_SIZE), r = Math.floor(y / CELL_SIZE);
+        const k = cellKind(c, r);
+        if (k !== 0) return { c, r, kind: k };
+    }
+    return null;
+}
+// Может ли танк проехать по прямой из точки в точку (с учётом ширины)
+function segmentFree(x1, y1, x2, y2, half) {
+    const dist = Math.hypot(x2 - x1, y2 - y1);
+    const steps = Math.max(1, Math.ceil(dist / 10));
+    for (let i = 0; i <= steps; i++) {
+        const t = i / steps;
+        if (tankBlockedAt(x1 + (x2 - x1) * t, y1 + (y2 - y1) * t, half)) return false;
+    }
+    return true;
+}
+function nearBarrel(x, y, r) {
+    return barrels.some(b => Math.hypot(b.x + b.w / 2 - x, b.y + b.h / 2 - y) < r);
+}
+
+/* ---------- Поиск пути A* по клеткам ---------- */
+function findPath(sc, sr, gc, gr, barrelsBlocked) {
+    const N = GRID_W * GRID_H;
+    const g = new Float32Array(N).fill(Infinity), came = new Int32Array(N).fill(-1), closed = new Uint8Array(N);
+    const heap = [];   // [f, idx]
+    const push = (f, i) => { heap.push([f, i]); let k = heap.length - 1; while (k > 0) { const p = (k - 1) >> 1; if (heap[p][0] <= heap[k][0]) break; [heap[p], heap[k]] = [heap[k], heap[p]]; k = p; } };
+    const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let k = 0; for (;;) { let l = 2 * k + 1, r = l + 1, m = k; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === k) break; [heap[m], heap[k]] = [heap[k], heap[m]]; k = m; } } return top; };
+    const h = (c, r) => { const dx = Math.abs(c - gc), dy = Math.abs(r - gr); return (dx + dy) + (1.414 - 2) * Math.min(dx, dy); };
+
+    const start = sr * GRID_W + sc, goal = gr * GRID_W + gc;
+    g[start] = 0; push(h(sc, sr), start);
+    const dirs = [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
+    while (heap.length) {
+        const [, cur] = pop();
+        if (closed[cur]) continue;
+        closed[cur] = 1;
+        if (cur === goal) break;
+        const cc = cur % GRID_W, cr = (cur / GRID_W) | 0;
+        for (const [dc, dr] of dirs) {
+            const nc = cc + dc, nr = cr + dr;
+            if (nc < 0 || nr < 0 || nc >= GRID_W || nr >= GRID_H) continue;
+            const k = cellKind(nc, nr);
+            if (k === 2) continue;                       // камень — непроходим
+            if (k === 3 && barrelsBlocked) continue;     // бочки обходим, если есть другой путь
+            if (dc !== 0 && dr !== 0 && (cellKind(cc + dc, cr) !== 0 || cellKind(cc, cr + dr) !== 0 || k !== 0)) continue;
+            let cost = (dc !== 0 && dr !== 0) ? 1.414 : 1;
+            if (k === 1) cost += 5;                      // землю можно прострелить, но это дорого по времени
+            if (k === 3) cost += 12;
+            // держимся подальше от бочек: их могут взорвать рядом
+            for (const b of barrels) { const bc = Math.floor((b.x + b.w / 2) / CELL_SIZE), br = Math.floor((b.y + b.h / 2) / CELL_SIZE); if (Math.abs(bc - nc) <= 1 && Math.abs(br - nr) <= 1) { cost += 1.5; break; } }
+            const ni = nr * GRID_W + nc, ng = g[cur] + cost;
+            if (ng < g[ni]) { g[ni] = ng; came[ni] = cur; push(ng + h(nc, nr), ni); }
+        }
+    }
+    if (!closed[goal]) return null;
+    const path = [];
+    for (let i = goal; i !== start && i !== -1; i = came[i]) path.push({ c: i % GRID_W, r: (i / GRID_W) | 0 });
+    return path.reverse();
+}
+
+// Угол/позиция упреждения: куда стрелять по движущемуся игроку
+function leadPoint(en) {
+    const vx = player.vx || 0, vy = player.vy || 0;
+    let tx = player.x, ty = player.y;
+    for (let i = 0; i < 3; i++) {
+        const t = Math.min(80, Math.hypot(tx - en.x, ty - en.y) / AI.bulletSpeed);
+        tx = player.x + vx * t * 0.55; ty = player.y + vy * t * 0.55;
+    }
+    // не целимся в точку внутри стены: тогда стреляем в текущую позицию
+    if (cellKind(Math.floor(tx / CELL_SIZE), Math.floor(ty / CELL_SIZE)) !== 0) return { x: player.x, y: player.y };
+    return { x: tx, y: ty };
+}
+
+// Выбор цели для выстрела: игрок, бочка рядом с игроком, или препятствие на пути к игроку
+function pickTarget(en, dist, blockerToPlayer, pathBlocker) {
+    const cands = [];
+    // 1) Прямой выстрел в игрока
+    if (!blockerToPlayer && dist <= AI.shootRange) {
+        const lp = leadPoint(en);
+        cands.push({ type: 'player', score: 100, x: lp.x, y: lp.y });
+    }
+    // 2) Взрыв бочки рядом с игроком
+    for (const b of barrels) {
+        const bx = b.x + b.w / 2, by = b.y + b.h / 2;
+        const bd = Math.hypot(bx - en.x, by - en.y);
+        if (Math.hypot(bx - player.x, by - player.y) > AI.barrelBlast - 25) continue;
+        if (bd < AI.barrelSafe || bd > AI.shootRange) continue;
+        if (enemies.some(o => Math.hypot(o.x - bx, o.y - by) < AI.barrelBlast + 10)) continue;   // не взрываем своих
+        const hit = rayFirstBlocker(en.x, en.y, bx, by);
+        if (!hit || hit.kind !== 3 || hit.c !== Math.floor(bx / CELL_SIZE) || hit.r !== Math.floor(by / CELL_SIZE)) continue;
+        cands.push({ type: 'barrel', score: 120, x: bx, y: by, key: b });
+    }
+    // 3) Пробиваем землю / бочку, которая мешает пройти к игроку
+    const breach = (blk, score) => {
+        if (!blk || blk.kind === 2) return;
+        const p = cellCenter(blk.c, blk.r), bd = Math.hypot(p.x - en.x, p.y - en.y);
+        if (bd > AI.shootRange) return;
+        if (blk.kind === 3 && bd < AI.barrelSafe) return;     // от бочки сначала отъезжаем
+        const hit = rayFirstBlocker(en.x, en.y, p.x, p.y);
+        if (!hit || hit.c !== blk.c || hit.r !== blk.r) return;
+        cands.push({ type: 'breach', score, x: p.x, y: p.y, key: blk.c + ',' + blk.r });
+    };
+    if (blockerToPlayer && blockerToPlayer.kind === 1 && dist < AI.engageRange) breach(blockerToPlayer, 60);
+    if (pathBlocker) breach(pathBlocker, 55);
+
+    if (!cands.length) return null;
+    // Гистерезис: держимся прежней цели, чтобы бот не метался между бочкой и игроком
+    if (en.tgt) {
+        for (const c of cands) if (c.type === en.tgt.type && c.key === en.tgt.key) c.score += 30;
+    }
+    cands.sort((a, b) => b.score - a.score);
+    return cands[0];
+}
+
+function moveEnemy(en, v) {
+    const nx = en.x + Math.cos(en.a) * v, ny = en.y + Math.sin(en.a) * v;
+    let moved = false;
+    if (!tankBlockedAt(nx, en.y, AI.half)) { en.x = nx; moved = true; }
+    if (!tankBlockedAt(en.x, ny, AI.half)) { en.y = ny; moved = true; }
+    return moved;
+}
+function nudge(en, dx, dy) {
+    if (!tankBlockedAt(en.x + dx, en.y, AI.half)) en.x += dx;
+    if (!tankBlockedAt(en.x, en.y + dy, AI.half)) en.y += dy;
+}
+
+function updateEnemyAI(en) {
+    ensureFree(en);
+    const dx = player.x - en.x, dy = player.y - en.y;
+    const dist = Math.hypot(dx, dy), toP = Math.atan2(dy, dx);
+    const blockerToPlayer = rayFirstBlocker(en.x, en.y, player.x, player.y);
+    const los = !blockerToPlayer;
+    const sc = Math.floor(en.x / CELL_SIZE), sr = Math.floor(en.y / CELL_SIZE);
+    const pc = Math.floor(player.x / CELL_SIZE), pr = Math.floor(player.y / CELL_SIZE);
+
+    // --- Планирование пути к игроку ---
+    en.replan--;
+    if (en.replan <= 0 || !en.path || en.goalC !== pc || en.goalR !== pr) {
+        if (en.replan <= 0 || !en.path) {
+            let p = findPath(sc, sr, pc, pr, true);
+            if (!p) p = findPath(sc, sr, pc, pr, false);   // бочки — только если иначе никак
+            en.path = p; en.pi = 0; en.goalC = pc; en.goalR = pr;
+            en.replan = 20 + Math.floor(Math.random() * 15);
+        }
+    }
+    // Что мешает на ближайших клетках пути
+    let pathBlocker = null;
+    if (en.path) {
+        while (en.pi < en.path.length - 1) {
+            const w = cellCenter(en.path[en.pi].c, en.path[en.pi].r);
+            if (Math.hypot(w.x - en.x, w.y - en.y) < 24 && cellKind(en.path[en.pi].c, en.path[en.pi].r) === 0) en.pi++; else break;
+        }
+        for (let k = en.pi; k < Math.min(en.pi + 4, en.path.length); k++) {
+            const cell = en.path[k], kind = cellKind(cell.c, cell.r);
+            if (kind === 1 || kind === 3) { pathBlocker = { c: cell.c, r: cell.r, kind }; break; }
+        }
+    }
+
+    // --- Выбор цели для стрельбы (pickTarget сам удерживает прежнюю цель, чтобы бот не метался) ---
+    en.tgt = pickTarget(en, dist, blockerToPlayer, pathBlocker);
+    const tgt = en.tgt;
+
+    // --- Движение ---
+    let desiredA = en.a, speed = 0, reverse = false;
+    const aimingNow = tgt && en.cooldown <= AI.aimDelay;
+
+    if (en.unstick > 0) {
+        // Застряли: сдаём назад и тянемся к центру клетки
+        en.unstick--;
+        const cc = cellCenter(sc, sr);
+        nudge(en, Math.sign(cc.x - en.x) * Math.min(1.2, Math.abs(cc.x - en.x)), Math.sign(cc.y - en.y) * Math.min(1.2, Math.abs(cc.y - en.y)));
+        desiredA = en.a; speed = AI.backSpeed; reverse = true;
+        const bx = en.x - Math.cos(en.a) * 20, by = en.y - Math.sin(en.a) * 20;
+        if (tankBlockedAt(bx, by, AI.half)) { reverse = false; speed = 0; desiredA = en.a + en.strafe * 1.2; }
+    } else if (los && dist <= AI.engageRange) {
+        // ===== Бой на виду у игрока =====
+        en.strafeTimer--;
+        if (en.strafeTimer <= 0) { en.strafe *= -1; en.strafeTimer = 90 + Math.floor(Math.random() * 120); }
+        if (aimingNow) {
+            // Наводимся и стреляем; при этом чуть подстраиваем дистанцию
+            const aa = Math.atan2(tgt.y - en.y, tgt.x - en.x);
+            desiredA = aa;
+            if (dist > en.pref + 90) speed = AI.speed * 0.6;
+            else if (dist < en.pref - 70) { speed = AI.backSpeed * 0.6; reverse = true; }
+        } else {
+            // Между выстрелами — ездим по кругу вокруг игрока (уклоняемся) и держим дистанцию
+            const radial = dist > en.pref + 50 ? 1 : dist < en.pref - 50 ? -1 : 0;
+            const tryDir = (s) => toP + s * (Math.PI / 2 - radial * 0.6);
+            let h = tryDir(en.strafe);
+            const okDir = (ang) => { const px = en.x + Math.cos(ang) * 55, py = en.y + Math.sin(ang) * 55; return segmentFree(en.x, en.y, px, py, AI.half) && !nearBarrel(px, py, 150); };
+            if (!okDir(h)) { en.strafe *= -1; h = tryDir(en.strafe); }
+            if (okDir(h)) { desiredA = h; speed = AI.speed; }
+            else if (radial >= 0 && okDir(toP)) { desiredA = toP; speed = AI.speed * 0.7; }
+            else if (okDir(toP + Math.PI)) { desiredA = toP + Math.PI; speed = AI.speed * 0.7; }
+            else { desiredA = toP; speed = 0; }
+        }
+    } else if (en.path && en.path.length) {
+        // ===== Преследование игрока по пути A* =====
+        let wi = en.pi;
+        for (let k = en.pi; k < Math.min(en.pi + 5, en.path.length); k++) {   // «срезаем» углы, если путь прямой свободен
+            const cell = en.path[k];
+            if (cellKind(cell.c, cell.r) !== 0) break;
+            const w = cellCenter(cell.c, cell.r);
+            if (segmentFree(en.x, en.y, w.x, w.y, AI.half)) wi = k; else break;
+        }
+        const wp = cellCenter(en.path[wi].c, en.path[wi].r);
+        desiredA = Math.atan2(wp.y - en.y, wp.x - en.x);
+        speed = AI.speed;
+        if (pathBlocker) {
+            const p = cellCenter(pathBlocker.c, pathBlocker.r), bd = Math.hypot(p.x - en.x, p.y - en.y);
+            if (pathBlocker.kind === 1) {
+                // Земля на пути: подъезжаем и расстреливаем
+                desiredA = Math.atan2(p.y - en.y, p.x - en.x);
+                if (bd < 82) speed = 0;
+            } else {
+                // Бочка на пути (редкий случай): держим безопасную дистанцию и стреляем издалека
+                desiredA = Math.atan2(p.y - en.y, p.x - en.x);
+                if (bd < AI.barrelSafe) { speed = AI.backSpeed; reverse = true; }
+                else if (bd < AI.barrelSafe + 20) speed = 0;
+            }
+        }
+        if (aimingNow) desiredA = Math.atan2(tgt.y - en.y, tgt.x - en.x);
+    } else {
+        // Пути нет (редкий случай): просто катаемся, не врезаясь
+        if (aimingNow) desiredA = Math.atan2(tgt.y - en.y, tgt.x - en.x);
+        else { speed = AI.speed * 0.7; desiredA = en.a + (Math.random() - 0.5) * 0.2; }
+    }
+
+    // Плавный поворот корпуса
+    const diff = angleDiff(desiredA, en.a);
+    en.a += Math.max(-AI.turnRate, Math.min(AI.turnRate, diff));
+    const remaining = Math.abs(angleDiff(desiredA, en.a));
+    let v = speed;
+    if (!reverse) v *= Math.max(0, 1 - remaining / 1.4);   // сначала довернулись — потом поехали
+    else v = -speed;
+    en.v = v;
+    const moved = v !== 0 ? moveEnemy(en, v) : false;
+
+    // Лёгкое расталкивание с другими ботами
+    enemies.forEach(o => {
+        if (o === en) return;
+        const ox = en.x - o.x, oy = en.y - o.y, od = Math.hypot(ox, oy);
+        if (od > 0 && od < 48) nudge(en, ox / od * 0.5, oy / od * 0.5);
+    });
+
+    // --- Детектор застревания ---
+    en.stuckTimer--;
+    if (en.stuckTimer <= 0) {
+        en.stuckTimer = 20;
+        const wantsToMove = Math.abs(v) > 0.3;
+        if (wantsToMove && Math.hypot(en.x - en.lastX, en.y - en.lastY) < 4) {
+            en.stuck++;
+            en.replan = 0;
+            if (en.stuck >= 2) { en.unstick = 25; en.strafe *= -1; en.stuck = 0; }
+        } else en.stuck = 0;
+        en.lastX = en.x; en.lastY = en.y;
+    }
+
+    // --- Стрельба ---
+    en.cooldown--;
+    if (tgt && en.cooldown <= 0) {
+        const aa = Math.atan2(tgt.y - en.y, tgt.x - en.x);
+        if (Math.abs(angleDiff(aa, en.a)) < 0.1) {
+            const noise = tgt.type === 'player' ? (Math.random() - 0.5) * 0.12 : 0;
+            const ea = aa + noise;
+            bullets.push({ x: en.x, y: en.y, startX: en.x, startY: en.y, vx: Math.cos(ea) * AI.bulletSpeed, vy: Math.sin(ea) * AI.bulletSpeed, owner: 'enemy', type: 'normal' });
+            en.cooldown = AI.fireCooldown + Math.floor(Math.random() * 40);
+        }
+    }
+}
+
+function initLevel() {
+    walls.length = 0; barrels.length = 0; enemies.length = 0; bullets.length = 0; 
+    particles.length = 0; heals.length = 0; boomVisuals.length = 0; lightningBeams.length = 0;
+    
+    for(let i=0; i<80; i++) {
+        let c = Math.floor(Math.random() * (MAP_W / CELL_SIZE));
+        let r = Math.floor(Math.random() * (MAP_H / CELL_SIZE));
+        if(!walls.find(w => w.x === c*CELL_SIZE && w.y === r*CELL_SIZE)) {
+            walls.push({ x: c * CELL_SIZE, y: r * CELL_SIZE, w: CELL_SIZE, h: CELL_SIZE, destructible: Math.random() > 0.5, hits: 0 });
+        }
+    }
+    for(let i=0; i<14; i++) {
+        let p = getFreePos(30, { clear: 0 });
+        while(barrels.find(b => Math.hypot(b.x + b.w/2 - p.x, b.y + b.h/2 - p.y) < CELL_SIZE)) { p = getFreePos(30, { clear: 0 }); }
+        barrels.push({x: p.x - CELL_SIZE/2, y: p.y - CELL_SIZE/2, w: CELL_SIZE, h: CELL_SIZE, hits: 0});
+    }
+    
+    let startPos = getFreePos(30, { clear: 1, room: 40 });
+    player.x = startPos.x; player.y = startPos.y; player.a = 0; player.v = 0; player.hp = 100; player.cooldown = 0;
+    player.specialAmmo = 10; player.specialCooldown = 0;
+    
+    hasShield = equippedShield && shopItems.shield;
+    document.getElementById('ui-shield-img').style.display = hasShield ? 'block' : 'none';
+    document.getElementById('special-fire-btn').style.display = (shopItems['3gun'] && equipped3Gun) ? 'flex' : 'none';
+
+    score = 0; healTimer = 0; isGameOverPending = false;
+    for(let i=0; i<4; i++) spawnEnemy(); 
+    
+    document.getElementById('hp-fill').style.width = '100%';
+    document.getElementById('score').innerText = '0';
+}
+
+document.getElementById('btn-play').onclick = () => {
+    document.getElementById('main-menu').style.display = 'none';
+    document.getElementById('ui').style.display = 'block';
+    document.getElementById('controls').style.display = 'flex';
+    initLevel(); isGameRunning = true;
+};
+
+function gameOver() {
+    isGameRunning = false; totalKills += score; saveProgress(); recordLeaderboardScore(score);
+    updateTrophyRoad(); updateShopUI();
+    document.getElementById('ui').style.display = 'none';
+    document.getElementById('controls').style.display = 'none';
+    document.getElementById('main-menu').style.display = 'flex';
+}
+
+const fireBtn = document.getElementById('fire-btn');
+let shooting = false;
+fireBtn.ontouchstart = (e) => { shooting = true; e.preventDefault(); };
+fireBtn.ontouchend = (e) => { shooting = false; e.preventDefault(); };
+
+const specBtn = document.getElementById('special-fire-btn');
+let specTriggered = false; // Теперь мы ловим только единичные нажатия
+specBtn.ontouchstart = (e) => { specTriggered = true; e.preventDefault(); };
+// На ontouchend ничего делать не нужно, выстрел будет одиночным по факту нажатия
+
+function handleJoystick(e) {
+    e.preventDefault();
+    const touch = e.targetTouches[0]; 
+    if(!touch) {
+        joyData = { x: 0, y: 0, active: false };
+        stick.style.transform = `translate(0,0)`; return;
+    }
+    const rect = zone.getBoundingClientRect();
+    const centerX = rect.left + rect.width/2; const centerY = rect.top + rect.height/2;
+    let dx = touch.clientX - centerX; let dy = touch.clientY - centerY;
+    const dist = Math.min(Math.hypot(dx, dy), 50);
+    const angle = Math.atan2(dy, dx);
+    joyData.x = (Math.cos(angle) * dist) / 50; joyData.y = (Math.sin(angle) * dist) / 50;
+    joyData.active = true;
+    stick.style.transform = `translate(${joyData.x * 50}px, ${joyData.y * 50}px)`;
+}
+zone.ontouchstart = handleJoystick; zone.ontouchmove = handleJoystick; zone.ontouchend = handleJoystick;
+
+function explode(x, y, color, count = 8) {
+    for(let i=0; i<count; i++) particles.push({ x, y, vx: (Math.random()-0.5)*8, vy: (Math.random()-0.5)*8, l: 15 + Math.random()*15, c: color });
+}
+
+function breakShield() {
+    hasShield = false; 
+    document.getElementById('ui-shield-img').style.display = 'none';
+    explode(player.x, player.y, '#00ffff', 15);
+}
+
+// Строгое уничтожение по клеткам 3x3
+function triggerBoomShotExplosion(bx, by) {
+    let centerC = Math.floor(bx / CELL_SIZE);
+    let centerR = Math.floor(by / CELL_SIZE);
+    explode(bx, by, '#ff4400', 35);
+
+    for (let dc = -1; dc <= 1; dc++) {
+        for (let dr = -1; dr <= 1; dr++) {
+            let cellC = centerC + dc;
+            let cellR = centerR + dr;
+            let cellX = cellC * CELL_SIZE;
+            let cellY = cellR * CELL_SIZE;
+            
+            // Отрисовка взрыва на каждой клетке
+            boomVisuals.push({ x: cellX, y: cellY, timer: 20 });
+
+            // Разрушение стен
+            for (let i = walls.length - 1; i >= 0; i--) {
+                if (walls[i].x === cellX && walls[i].y === cellY) {
+                    walls.splice(i, 1);
+                }
+            }
+            
+            // Разрушение бочек
+            for (let i = barrels.length - 1; i >= 0; i--) {
+                let bc = Math.floor((barrels[i].x + barrels[i].w/2) / CELL_SIZE);
+                let br = Math.floor((barrels[i].y + barrels[i].h/2) / CELL_SIZE);
+                if (bc === cellC && br === cellR) {
+                    let cb = barrels.splice(i, 1)[0];
+                    setTimeout(() => explodeBarrel(cb.x + cb.w/2, cb.y + cb.h/2), 100);
+                }
+            }
+
+            // Урон врагам
+            for (let i = enemies.length - 1; i >= 0; i--) {
+                let ec = Math.floor(enemies[i].x / CELL_SIZE);
+                let er = Math.floor(enemies[i].y / CELL_SIZE);
+                if (ec === cellC && er === cellR) {
+                    enemies[i].hp -= WEAPON_BALANCE.boom.damage;
+                    if (enemies[i].hp <= 0) { enemies.splice(i, 1); score++; spawnEnemy(); }
+                }
+            }
+
+            // Урон игроку
+            if (!godMode) {
+                let pc = Math.floor(player.x / CELL_SIZE);
+                let pr = Math.floor(player.y / CELL_SIZE);
+                if (pc === cellC && pr === cellR) {
+                    if (hasShield) {
+                        breakShield();
+                    } else {
+                        player.hp -= 50;
+                        if (player.hp <= 0 && !isGameOverPending) { isGameOverPending = true; setTimeout(gameOver, 500); }
+                    }
+                }
+            }
+        }
+    }
+}
+
+function explodeBarrel(bx, by) {
+    let rad = CELL_SIZE * 3; 
+    explode(bx, by, '#f80', 50); 
+    
+    if(Math.hypot(player.x - bx, player.y - by) < rad && !godMode) {
+        if(hasShield) {
+            breakShield();
+        } else {
+            player.hp -= 40;
+            if(player.hp <= 0 && !isGameOverPending) { isGameOverPending = true; setTimeout(gameOver, 500); }
+        }
+    }
+    for(let i = enemies.length - 1; i >= 0; i--) {
+        if(Math.hypot(enemies[i].x - bx, enemies[i].y - by) < rad) {
+            enemies[i].hp -= 100;
+            if(enemies[i].hp <= 0) { enemies.splice(i, 1); score++; spawnEnemy(); }
+        }
+    }
+    for(let i = walls.length - 1; i >= 0; i--) {
+        let wx = walls[i].x + walls[i].w/2; let wy = walls[i].y + walls[i].h/2;
+        if(Math.hypot(wx - bx, wy - by) < rad) { walls.splice(i, 1); }
+    }
+    for(let i = barrels.length - 1; i >= 0; i--) {
+        let bmx = barrels[i].x + barrels[i].w/2; let bmy = barrels[i].y + barrels[i].h/2;
+        if(Math.hypot(bmx - bx, bmy - by) < rad) {
+            let cb = barrels.splice(i, 1)[0];
+            setTimeout(() => explodeBarrel(cb.x + cb.w/2, cb.y + cb.h/2), 150); 
+        }
+    }
+}
+
+function update() {
+    if (!isGameRunning) return;
+
+    rebuildGrid();
+    ensureFree(player);
+    const pxBefore = player.x, pyBefore = player.y;
+
+    if (joyData.active) {
+        player.a = Math.atan2(joyData.y, joyData.x);
+        player.v = Math.min(player.v + 0.1, 1.5);
+    } else { player.v *= 0.8; }
+
+    let nx = player.x + Math.cos(player.a) * player.v; let ny = player.y + Math.sin(player.a) * player.v;
+    let hitX = false;
+    walls.forEach(w => { if(nx+player.w/2 > w.x && nx-player.w/2 < w.x+w.w && player.y+player.h/2 > w.y && player.y-player.h/2 < w.y+w.h) hitX = true; });
+    barrels.forEach(b => { if(nx+player.w/2 > b.x && nx-player.w/2 < b.x+b.w && player.y+player.h/2 > b.y && player.y-player.h/2 < b.y+b.h) hitX = true; });
+    if(nx < 20 || nx > MAP_W-20) hitX = true;
+    if(!hitX) player.x = nx; 
+    
+    let hitY = false;
+    walls.forEach(w => { if(player.x+player.w/2 > w.x && player.x-player.w/2 < w.x+w.w && ny+player.h/2 > w.y && ny-player.h/2 < w.y+w.h) hitY = true; });
+    barrels.forEach(b => { if(player.x+player.w/2 > b.x && player.x-player.w/2 < b.x+b.w && ny+player.h/2 > b.y && ny-player.h/2 < b.y+b.h) hitY = true; });
+    if(ny < 20 || ny > MAP_H-20) hitY = true;
+    if(!hitY) player.y = ny; 
+    player.vx = player.x - pxBefore; player.vy = player.y - pyBefore;
+
+    // Обычная стрельба
+    if(shooting && player.cooldown <= 0) {
+        let v = 7;
+        let vx = Math.cos(player.a) * v; let vy = Math.sin(player.a) * v;
+        bullets.push({ x: player.x, y: player.y, startX: player.x, startY: player.y, vx: vx, vy: vy, owner: 'player', type: equippedBullet, bounces: 0 });
+        const weapon = WEAPON_BALANCE[equippedBullet] || WEAPON_BALANCE.normal;
+        player.cooldown = weapon.reloadFrames;
+    }
+    if(player.cooldown > 0) player.cooldown--;
+
+    if (player.cooldown > 0) {
+        let sec = currentLang === 'ru' ? "с" : "s";
+        fireBtn.innerText = Math.ceil(player.cooldown / 60) + sec;
+        fireBtn.style.background = "rgba(100,100,100,0.6)"; fireBtn.style.borderColor = "#666";
+    } else {
+        fireBtn.innerText = i18n[currentLang].fire;
+        fireBtn.style.background = "rgba(255,0,0,0.4)"; fireBtn.style.borderColor = "#f00";
+    }
+
+    // Специальная стрельба (кнопка 3gun - 2 выстрела по бокам)
+    if (specTriggered) {
+        specTriggered = false; // Опустошаем флаг сразу, чтобы кнопка не считалась зажатой
+        
+        if (player.specialCooldown <= 0 && player.specialAmmo > 0 && shopItems['3gun'] && equipped3Gun) {
+            let v = 7;
+            let offset = 15; // Смещение снарядов по бокам танка
+            
+            // Вычисляем координаты для левого и правого бока
+            let leftX = player.x + Math.cos(player.a - Math.PI/2) * offset;
+            let leftY = player.y + Math.sin(player.a - Math.PI/2) * offset;
+            let rightX = player.x + Math.cos(player.a + Math.PI/2) * offset;
+            let rightY = player.y + Math.sin(player.a + Math.PI/2) * offset;
+            
+            // Скорость направлена строго прямо по направлению пушки танка
+            let vx = Math.cos(player.a) * v;
+            let vy = Math.sin(player.a) * v;
+
+            bullets.push({ x: leftX, y: leftY, startX: leftX, startY: leftY, vx: vx, vy: vy, owner: 'player', type: '3gun' });
+            bullets.push({ x: rightX, y: rightY, startX: rightX, startY: rightY, vx: vx, vy: vy, owner: 'player', type: '3gun' });
+            
+            player.specialAmmo--;
+            if (player.specialAmmo > 0) player.specialCooldown = WEAPON_BALANCE['3gun'].shotReloadFrames;
+            else player.specialCooldown = WEAPON_BALANCE['3gun'].magazineReloadFrames;
+        }
+    }
+    
+    if (player.specialCooldown > 0) {
+        player.specialCooldown--;
+        if (player.specialAmmo === 0 && player.specialCooldown === 0) player.specialAmmo = 10;
+    }
+
+    if (shopItems['3gun'] && equipped3Gun) {
+        if (player.specialCooldown > 0 && player.specialAmmo === 0) {
+            let sec = currentLang === 'ru' ? "с" : "s";
+            specBtn.innerHTML = Math.ceil(player.specialCooldown / 60) + sec;
+            specBtn.style.background = "rgba(100,100,100,0.6)"; specBtn.style.borderColor = "#666";
+        } else {
+            specBtn.innerHTML = "3-GUN<br><span id='spec-ammo'>" + player.specialAmmo + "</span>";
+            specBtn.style.background = "rgba(0,0,255,0.4)"; specBtn.style.borderColor = "#00f";
+        }
+    }
+
+    enemies.forEach(updateEnemyAI);
+
+    for(let bi = bullets.length - 1; bi >= 0; bi--) {
+        let b = bullets[bi];
+        b.x += b.vx; b.y += b.vy;
+        let hitSomething = false;
+
+        if (b.owner === 'player' && b.type === 'boom') {
+            let distTraveled = Math.hypot(b.x - b.startX, b.y - b.startY);
+            if (distTraveled >= CELL_SIZE * 6) {
+                triggerBoomShotExplosion(b.x, b.y); bullets.splice(bi, 1); continue;
+            }
+        }
+
+        if(b.x < 0 || b.x > MAP_W || b.y < 0 || b.y > MAP_H) {
+            if (b.type === 'boom') {
+                triggerBoomShotExplosion(b.x, b.y); hitSomething = true;
+            } else if (b.type === 'rebound') {
+                b.x -= b.vx; b.y -= b.vy;
+                if (b.x <= 0 || b.x >= MAP_W) b.vx *= -1;
+                if (b.y <= 0 || b.y >= MAP_H) b.vy *= -1;
+                b.x += b.vx; b.y += b.vy;
+                b.bounces = (b.bounces || 0) + 1;
+                if (b.bounces > 10) hitSomething = true;
+            } else {
+                hitSomething = true;
+            }
+        }
+
+        if (!hitSomething) {
+            for(let wi = walls.length - 1; wi >= 0; wi--) {
+                let w = walls[wi];
+                if(b.x > w.x && b.x < w.x+w.w && b.y > w.y && b.y < w.y+w.h) {
+                    if(b.type === 'boom') {
+                        triggerBoomShotExplosion(b.x, b.y);
+                        hitSomething = true;
+                    } else if (b.type === 'rebound') {
+                        if (w.destructible) {
+                            w.hits = (w.hits || 0) + 1;
+                            if (w.hits >= 3) walls.splice(wi, 1);
+                            else explode(b.x, b.y, '#666', 3);
+                        }
+                        b.x -= b.vx; b.y -= b.vy;
+                        let cx = w.x + w.w/2; let cy = w.y + w.h/2;
+                        if (Math.abs(b.x - cx) > Math.abs(b.y - cy)) b.vx *= -1;
+                        else b.vy *= -1;
+                        b.x += b.vx; b.y += b.vy;
+                        b.bounces = (b.bounces || 0) + 1;
+                        if (b.bounces > 10) hitSomething = true;
+                    } else {
+                        explode(b.x, b.y, '#666'); 
+                        if(w.destructible) walls.splice(wi, 1); 
+                        hitSomething = true;
+                    }
+                    break;
+                }
+            }
+        }
+
+        if (!hitSomething) {
+            for(let i = barrels.length - 1; i >= 0; i--) {
+                let bar = barrels[i];
+                if(b.x > bar.x && b.x < bar.x + bar.w && b.y > bar.y && b.y < bar.y + bar.h) {
+                    let bmx = bar.x + bar.w/2; let bmy = bar.y + bar.h/2;
+                    if (b.type === 'rebound') {
+                        bar.hits = (bar.hits || 0) + 1;
+                        if (bar.hits >= 2) {
+                            barrels.splice(i, 1); explodeBarrel(bmx, bmy); hitSomething = true;
+                        } else {
+                            b.x -= b.vx; b.y -= b.vy;
+                            let cx = bar.x + bar.w/2; let cy = bar.y + bar.h/2;
+                            if (Math.abs(b.x - cx) > Math.abs(b.y - cy)) b.vx *= -1;
+                            else b.vy *= -1;
+                            b.x += b.vx; b.y += b.vy;
+                            b.bounces = (b.bounces || 0) + 1;
+                            if (b.bounces > 10) hitSomething = true;
+                        }
+                    } else {
+                        barrels.splice(i, 1); 
+                        if(b.type === 'boom') triggerBoomShotExplosion(b.x, b.y);
+                        else explodeBarrel(bmx, bmy);
+                        hitSomething = true;
+                    }
+                    break;
+                }
+            }
+        }
+        
+        if(!hitSomething) {
+            if(b.owner === 'player') {
+                for(let ei = enemies.length - 1; ei >= 0; ei--) {
+                    let en = enemies[ei];
+                    if(Math.hypot(b.x-en.x, b.y-en.y) < 20) {
+                        hitSomething = true;
+                        if(b.type === 'boom') {
+                            triggerBoomShotExplosion(b.x, b.y);
+                        } else if (b.type === 'lightning') {
+                            const weapon = WEAPON_BALANCE.lightning;
+                            en.hp -= weapon.damage;
+                            explode(b.x, b.y, '#35f4dc');
+                            let chainFrom = en;
+                            const chainedEnemies = new Set([en]);
+                            for (let chainIndex = 0; chainIndex < weapon.chainTargets; chainIndex++) {
+                                let chainedEnemy = null;
+                                let nearestDistance = weapon.chainRange;
+                                enemies.forEach(candidate => {
+                                    if (chainedEnemies.has(candidate)) return;
+                                    const distance = Math.hypot(candidate.x - chainFrom.x, candidate.y - chainFrom.y);
+                                    if (distance < nearestDistance) {
+                                        nearestDistance = distance;
+                                        chainedEnemy = candidate;
+                                    }
+                                });
+                                if (!chainedEnemy) break;
+
+                                lightningBeams.push({
+                                    x1: chainFrom.x, y1: chainFrom.y,
+                                    x2: chainedEnemy.x, y2: chainedEnemy.y,
+                                    timer: 12, maxTimer: 12
+                                });
+                                chainedEnemies.add(chainedEnemy);
+                                chainedEnemy.hp -= weapon.chainDamage;
+                                explode(chainedEnemy.x, chainedEnemy.y, '#35f4dc');
+                                chainFrom = chainedEnemy;
+                            }
+                            for (let killIndex = enemies.length - 1; killIndex >= 0; killIndex--) {
+                                if (enemies[killIndex].hp <= 0) {
+                                    enemies.splice(killIndex, 1);
+                                    score++;
+                                    spawnEnemy();
+                                }
+                            }
+                        } else {
+                            const dmg = (WEAPON_BALANCE[b.type] || WEAPON_BALANCE.normal).damage;
+                            
+                            en.hp -= dmg; explode(b.x, b.y, '#f00');
+                            if(en.hp <= 0) { enemies.splice(ei, 1); score++; spawnEnemy(); }
+                        }
+                        break;
+                    }
+                }
+            } else if(Math.hypot(b.x-player.x, b.y-player.y) < 15 && !godMode) {
+                hitSomething = true;
+                if(hasShield) {
+                    breakShield();
+                } else {
+                    player.hp -= 15; explode(b.x, b.y, '#ff0');
+                    if(player.hp <= 0 && !isGameOverPending) { isGameOverPending = true; setTimeout(gameOver, 500); }
+                }
+            }
+        }
+        if (hitSomething) bullets.splice(bi, 1);
+    }
+
+    healTimer++;
+    if (healTimer > 600) {
+        if (heals.length < 5) { let hPos = getFreePos(10, { clear: 0, room: 20 }); heals.push({ x: hPos.x, y: hPos.y, w: 24, h: 24 }); }
+        healTimer = 0;
+    }
+
+    heals.forEach((h, hi) => {
+        if (Math.hypot(player.x - h.x, player.y - h.y) < 30) {
+            player.hp = Math.min(100, player.hp + 20); heals.splice(hi, 1); explode(h.x, h.y, '#0f0'); 
+        }
+    });
+
+    particles.forEach((p, i) => { p.x += p.vx; p.y += p.vy; p.l--; if(p.l <= 0) particles.splice(i, 1); });
+    
+    for(let i = boomVisuals.length - 1; i >= 0; i--) {
+        boomVisuals[i].timer--;
+        if(boomVisuals[i].timer <= 0) boomVisuals.splice(i, 1);
+    }
+    for(let i = lightningBeams.length - 1; i >= 0; i--) {
+        lightningBeams[i].timer--;
+        if(lightningBeams[i].timer <= 0) lightningBeams.splice(i, 1);
+    }
+
+    document.getElementById('hp-fill').style.width = Math.max(0, player.hp) + '%';
+    document.getElementById('score').innerText = score;
+}
+
+function drawTank(t, img, fallbackColor) {
+    ctx.save(); ctx.translate(t.x, t.y); ctx.rotate(t.a);
+    if (img.complete && img.naturalHeight !== 0) { ctx.drawImage(img, -t.w/2, -t.h/2, t.w, t.h);
+    } else {
+        ctx.fillStyle = fallbackColor; ctx.fillRect(-t.w/2, -t.h/2, t.w, t.h);
+        ctx.fillStyle = '#222'; ctx.fillRect(0, -3, 25, 6);
+    }
+    ctx.restore();
+}
+
+function render() {
+    ctx.fillStyle = '#1a1a1a'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    
+    if (isGameRunning || isGameOverPending) {
+        ctx.save();
+        let camX = player.x - canvas.width / 2; let camY = player.y - canvas.height / 2;
+        camX = Math.max(0, Math.min(MAP_W - canvas.width, camX)); camY = Math.max(0, Math.min(MAP_H - canvas.height, camY));
+        ctx.translate(-camX, -camY);
+
+        ctx.fillStyle = '#2a2a2a'; ctx.fillRect(0, 0, MAP_W, MAP_H);
+        ctx.strokeStyle = '#444'; ctx.lineWidth = 5; ctx.strokeRect(0, 0, MAP_W, MAP_H);
+        
+        heals.forEach(h => {
+            if (imgHeal.complete && imgHeal.naturalHeight !== 0) ctx.drawImage(imgHeal, h.x - h.w/2, h.y - h.h/2, h.w, h.h);
+            else { ctx.fillStyle = '#0f0'; ctx.fillRect(h.x - h.w/2, h.y - h.h/2, h.w, h.h); }
+        });
+
+        walls.forEach(w => {
+            let img = w.destructible ? imgDirt : imgRock;
+            if (img.complete && img.naturalHeight !== 0) ctx.drawImage(img, w.x, w.y, w.w, w.h);
+            else { ctx.fillStyle = w.destructible ? '#743' : '#444'; ctx.fillRect(w.x, w.y, w.w, w.h); }
+        });
+
+        barrels.forEach(bar => {
+            if (imgBarrel.complete && imgBarrel.naturalHeight !== 0) ctx.drawImage(imgBarrel, bar.x, bar.y, bar.w, bar.h);
+            else { ctx.fillStyle = '#c51'; ctx.fillRect(bar.x, bar.y, bar.w, bar.h); }
+        });
+        
+        boomVisuals.forEach(bv => {
+            if (imgBoom.complete && imgBoom.naturalHeight !== 0) {
+                ctx.drawImage(imgBoom, bv.x, bv.y, CELL_SIZE, CELL_SIZE);
+            } else {
+                ctx.fillStyle = '#f50'; ctx.fillRect(bv.x, bv.y, CELL_SIZE, CELL_SIZE);
+            }
+        });
+
+        lightningBeams.forEach(beam => {
+            const dx = beam.x2 - beam.x1;
+            const dy = beam.y2 - beam.y1;
+            const length = Math.hypot(dx, dy);
+            const angle = Math.atan2(dy, dx);
+            ctx.save();
+            ctx.globalAlpha = beam.timer / beam.maxTimer;
+            ctx.translate(beam.x1, beam.y1);
+            ctx.rotate(angle);
+            if (imgLightningProjectile.complete && imgLightningProjectile.naturalWidth > 0) {
+                ctx.drawImage(imgLightningProjectile, 0, -12, length, 24);
+            } else {
+                ctx.strokeStyle = '#35f4dc';
+                ctx.lineWidth = 5;
+                ctx.shadowColor = '#35f4dc';
+                ctx.shadowBlur = 12;
+                ctx.beginPath();
+                ctx.moveTo(0, 0);
+                ctx.lineTo(length, 0);
+                ctx.stroke();
+            }
+            ctx.restore();
+        });
+
+        drawTank(player, imgPlayer, '#4a4');
+        enemies.forEach(en => drawTank(en, imgEnemy, '#a44'));
+        
+        bullets.forEach(b => {
+            ctx.beginPath();
+            if(b.type === 'damage') {
+                ctx.fillStyle = '#00ffff'; ctx.arc(b.x, b.y, 5, 0, 7);
+            } else if(b.type === 'boom') {
+                ctx.fillStyle = '#ff6600'; ctx.arc(b.x, b.y, 6, 0, 7);
+            } else if(b.type === 'rebound') {
+                ctx.fillStyle = '#0f0'; ctx.arc(b.x, b.y, 4, 0, 7);
+            } else if(b.type === 'lightning') {
+                ctx.fillStyle = '#35f4dc'; ctx.arc(b.x, b.y, 5, 0, 7);
+            } else if(b.type === '3gun') {
+                ctx.fillStyle = '#f0f'; ctx.arc(b.x, b.y, 3, 0, 7);
+            } else {
+                ctx.fillStyle = '#fff'; ctx.arc(b.x, b.y, 3, 0, 7);
+            }
+            ctx.fill();
+        });
+
+        particles.forEach(p => { ctx.fillStyle = p.c; ctx.fillRect(p.x, p.y, 2, 2); });
+        ctx.restore();
+    }
+    
+    update();
+    requestAnimationFrame(render);
+}
+
+// Короткая заставка; после неё автоматически открывается главное меню.
+setTimeout(() => {
+    const screen = document.getElementById('loading-screen');
+    screen.style.opacity = '0';
+    setTimeout(() => {
+        screen.style.display = 'none';
+        document.getElementById('main-menu').style.display = 'flex';
+        updateTrophyRoad(); updateShopUI(); render();
+    }, 850);
+}, 1500);
+</script>
+</body>
+</html>
